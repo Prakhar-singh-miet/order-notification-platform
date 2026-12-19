@@ -35,3 +35,13 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t ${{ matrix.service }}:${{ github.sha }} .
+       - name: Show config (masking demo)
+        env:
+          PAYMENT_BASE_URL: ${{ vars.PAYMENT_BASE_URL }}
+          BROKER_URL: ${{ vars.BROKER_URL }}
+          APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
+        run: |
+          echo "Payment URL = $PAYMENT_BASE_URL"
+          echo "Broker URL = $BROKER_URL"
+          echo "Password = $APP_DB_PASSWORD"
+
