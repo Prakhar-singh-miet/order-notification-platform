@@ -1,11 +1,11 @@
-name: CI
+name: CI-CD
 
 on:
   push:
     branches: [ main ]
 
 jobs:
-  build:
+  build-and-push:
     runs-on: ubuntu-latest
 
     strategy:
@@ -33,15 +33,22 @@ jobs:
       - name: Build jar
         run: ./mvnw -B package -DskipTests
 
-      - name: Build Docker image
-        run: docker build -t ${{ matrix.service }}:${{ github.sha }} .
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
 
-      - name: Show config (masking demo)
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
         env:
-          PAYMENT_BASE_URL: ${{ vars.PAYMENT_BASE_URL }}
-          BROKER_URL: ${{ vars.BROKER_URL }}
-          APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE: ${{ matrix.service }}
         run: |
-          echo "Payment URL = $PAYMENT_BASE_URL"
-          echo "Broker URL = $BROKER_URL"
-          echo "Password = $APP_DB_PASSWORD"
+          docker build -t $REGISTRY/$IMAGE:${{ github.sha }} -t $REGISTRY/$IMAGE:latest .
+          docker push $REGISTRY/$IMAGE:${{ github.sha }}
+          docker push $REGISTRY/$IMAGE:latest
